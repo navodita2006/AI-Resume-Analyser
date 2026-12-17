@@ -85,8 +85,24 @@
       margin-top: 10px;
       font-size: 0.92rem;
     }
+    .rewrite-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 6px;
+    }
     .rewrite-card div { margin-bottom: 6px; }
     .rewrite-card small { color: var(--muted); display: block; }
+    .copy-btn {
+      margin-top: 0;
+      padding: 5px 10px;
+      font-size: 0.8rem;
+      background: #222738;
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .copy-btn:hover { background: #2c3349; }
     details {
       margin-top: 18px;
       background: #10131b;
@@ -130,7 +146,6 @@
         <option value="Professional">Professional (Senior / Architecture & Impact)</option>
       </select>
 
-      <!-- CHANGE 1: Humanize Rewrites toggle inside the form -->
       <label class="checkbox-row" for="humanizeToggle">
         <input id="humanizeToggle" name="humanize_rewrites" type="checkbox" />
         <span>Humanize Rewrites</span>
@@ -154,7 +169,6 @@
       <div>ATS Alignment Score: <span id="atsScore" class="score">--</span>/100</div>
       <p id="levelSummary" class="sub" style="margin-top: 10px;"></p>
 
-      <!-- CHANGE 2: Explainable fit breakdown -->
       <div id="breakdownSection" class="hidden">
         <h3>Why This Score?</h3>
         <p id="scoreReasoning" class="breakdown-line"></p>
@@ -166,19 +180,17 @@
       <label>Matching Skills</label>
       <ul id="matchingSkills"></ul>
 
-      <label>Missing Keywords & Skills</label>
+      <label>Missing Keywords &amp; Skills</label>
       <ul id="missingKeywords"></ul>
 
       <label>Suggested Bullet Rewrites</label>
       <ul id="bulletRewrites"></ul>
 
-      <!-- CHANGE 3: Humanized bullet comparisons -->
       <div id="humanizedSection" class="hidden">
         <h3>Humanized Bullet Versions</h3>
         <div id="humanizedList"></div>
       </div>
 
-      <!-- CHANGE 4: Metric prompts & interview questions -->
       <div id="metricPromptsSection" class="hidden">
         <h3>Real Metrics &amp; Proof to Check</h3>
         <ul id="metricPromptsList"></ul>
@@ -189,10 +201,9 @@
         <ol id="interviewQuestionsList"></ol>
       </div>
 
-      <label>Recruiter Tips & Gaps to Address</label>
+      <label>Recruiter Tips &amp; Gaps to Address</label>
       <ul id="recruiterTips"></ul>
 
-      <!-- CHANGE 5: Raw text extraction preview for ATS layout sanity check -->
       <details id="atsPreviewSection" class="hidden">
         <summary>Extracted Resume Text Preview (ATS Check)</summary>
         <pre id="atsPreview"></pre>
@@ -235,7 +246,7 @@
         toggleSection("breakdownSection", false);
       }
 
-      const humanizedItems = (data.humanized_bullets || []);
+      const humanizedItems = data.humanized_bullets || [];
       const humanizedList = document.getElementById("humanizedList");
       humanizedList.innerHTML = "";
       if (humanizedItems.length > 0) {
@@ -247,14 +258,36 @@
           orig.innerHTML = "<strong>Original:</strong> ";
           orig.append(b.original || "");
 
-          const hum = document.createElement("div");
-          hum.innerHTML = "<strong>Humanized:</strong> ";
-          hum.append(b.humanized || b.rewritten || "");
+          const humRow = document.createElement("div");
+          humRow.className = "rewrite-top";
+
+          const humText = document.createElement("div");
+          humText.style.marginBottom = "0";
+          const finalBullet = b.humanized || b.rewritten || "";
+          humText.innerHTML = "<strong>Humanized:</strong> ";
+          humText.append(finalBullet);
+
+          const copyBtn = document.createElement("button");
+          copyBtn.type = "button";
+          copyBtn.className = "copy-btn";
+          copyBtn.textContent = "Copy";
+          copyBtn.addEventListener("click", async () => {
+            try {
+              await navigator.clipboard.writeText(finalBullet);
+              copyBtn.textContent = "Copied!";
+              setTimeout(() => { copyBtn.textContent = "Copy"; }, 1400);
+            } catch {
+              copyBtn.textContent = "Failed";
+              setTimeout(() => { copyBtn.textContent = "Copy"; }, 1400);
+            }
+          });
+
+          humRow.append(humText, copyBtn);
 
           const note = document.createElement("small");
           note.textContent = b.note || "";
 
-          card.append(orig, hum);
+          card.append(orig, humRow);
           if (b.note) card.append(note);
           humanizedList.appendChild(card);
         });
