@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Resume Analyser</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --card: #171a24;
+      --border: #282d3f;
+      --text: #eef1f8;
+      --muted: #9aa3b8;
+      --accent: #7c6cff;
+      --accent-hover: #6958f5;
+      --ok: #2ecc71;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      padding: 24px;
+    }
+    .container { max-width: 920px; margin: 0 auto; }
+    h1 { margin: 0 0 6px; font-size: 1.8rem; }
+    .sub { color: var(--muted); margin: 0 0 24px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    label { display: block; font-weight: 600; margin: 12px 0 6px; font-size: 0.92rem; }
+    select, textarea, input[type="file"], input[type="text"] {
+      width: 100%;
+      background: #10131b;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 0.95rem;
+    }
+    textarea { min-height: 120px; resize: vertical; }
+    button {
+      margin-top: 16px;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 12px 20px;
+      font-weight: 600;
+      font-size: 0.95rem;
+      cursor: pointer;
+    }
+    button:hover { background: var(--accent-hover); }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    .score { font-size: 2rem; font-weight: 700; color: var(--ok); }
+    ul { margin: 8px 0 0; padding-left: 20px; }
+    li { margin-bottom: 6px; color: var(--text); }
+    .error { color: #ff6b6b; margin-top: 12px; font-weight: 500; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>AI Resume Analyser</h1>
+    <p class="sub">Recruiter-lens resume review tailored for Fresher, Intermediate, and Professional roles.</p>
+
+    <form id="analyzeForm" class="card">
+      <label for="backendUrl">Backend API URL</label>
+      <input
+        id="backendUrl"
+        type="text"
+        value="http://127.0.0.1:8000"
+        placeholder="https://your-backend.onrender.com"
+        required
+      />
+
+      <label for="candidateLevel">Candidate Level (Recruiter View)</label>
+      <select id="candidateLevel" name="candidate_level">
+        <option value="Fresher">Fresher (Entry-Level / Intern / New Grad)</option>
+        <option value="Intermediate">Intermediate (1–3+ Years / Feature Ownership)</option>
+        <option value="Professional">Professional (Senior / Architecture & Impact)</option>
+      </select>
+
+      <label for="resumeFile">Upload Resume PDF (Optional)</label>
+      <input id="resumeFile" name="resume_file" type="file" accept=".pdf" />
+
+      <label for="resumeText">Resume Text (Optional if PDF uploaded, or paste directly)</label>
+      <textarea id="resumeText" name="resume_text" placeholder="Paste resume summary, projects, experience, and skills..."></textarea>
+
+      <label for="jobDescription">Target Job Description</label>
+      <textarea id="jobDescription" name="job_description" placeholder="Paste the job description here..." required></textarea>
+
+      <button id="submitBtn" type="submit">Analyse Resume</button>
+      <div id="errorBox" class="error"></div>
+    </form>
+
+    <div id="results" class="card hidden">
+      <div>ATS Alignment Score: <span id="atsScore" class="score">--</span>/100</div>
+      <p id="levelSummary" class="sub" style="margin-top: 10px;"></p>
+
+      <label>Matching Skills</label>
+      <ul id="matchingSkills"></ul>
+
+      <label>Missing Keywords & Skills</label>
+      <ul id="missingKeywords"></ul>
+
+      <label>Suggested Bullet Rewrites</label>
+      <ul id="bulletRewrites"></ul>
+
+      <label>Recruiter Tips & Gaps to Address</label>
+      <ul id="recruiterTips"></ul>
+    </div>
+  </div>
+
+  <script>
+    const form = document.getElementById("analyzeForm");
+    const submitBtn = document.getElementById("submitBtn");
+    const errorBox = document.getElementById("errorBox");
+    const resultsBox = document.getElementById("results");
+
+    function renderList(elId, items) {
+      const ul = document.getElementById(elId);
+      ul.innerHTML = "";
+      (items || []).forEach((item) => {
+        const li = document.createElement("li");
+        li.textContent = item;
+        ul.appendChild(li);
+      });
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      errorBox.textContent = "";
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Analysing...";
+
+      try {
+        const baseUrl = document.getElementById("backendUrl").value.trim().replace(/\/+$/, "");
+        const fd = new FormData();
+        fd.append("candidate_level", document.getElementById("candidateLevel").value);
+        fd.append("resume_text", document.getElementById("resumeText").value);
+        fd.append("job_description", document.getElementById("jobDescription").value);
+
+        const fileInput = document.getElementById("resumeFile");
+        if (fileInput.files.length > 0) {
+          fd.append("resume_file", fileInput.files[0]);
+        }
+
+        const res = await fetch(`${baseUrl}/analyze`, {
+          method: "POST",
+          body: fd,
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.detail || "Request failed");
+        }
+
+        document.getElementById("atsScore").textContent = data.ats_score;
+        document.getElementById("levelSummary").textContent = data.level_fit_summary;
+        renderList("matchingSkills", data.matching_skills);
+        renderList("missingKeywords", data.missing_keywords);
+        renderList("bulletRewrites", data.bullet_rewrites);
+        renderList("recruiterTips", data.recruiter_red_flags_or_tips);
+        resultsBox.classList.remove("hidden");
+      } catch (err) {
+        errorBox.textContent = err.message;
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Analyse Resume";
+      }
+    });
+  </script>
+</body>
+</html>
